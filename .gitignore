@@ -180,7 +180,10 @@ data/*.db-wal
 # KONFIGURATION / GEHEIME DATEN
 # =====================================================
 
-.env
+# Private Zugangsdaten
+**/secrets.ini
+**/.env
+**/secrets.h
 .env.*
 !.env.example
 !.env.template
@@ -190,7 +193,7 @@ config.local.*
 *.secret
 *.secrets
 
-./Software/Dev Clion/include/Zugang.h"
+
 
 # =====================================================
 # TESTS / COVERAGE
