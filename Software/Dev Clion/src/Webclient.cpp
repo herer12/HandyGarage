@@ -7,12 +7,12 @@
 #include <ArduinoJson.h>      // Bibliothek "ArduinoJson" Version 7.x (Library Manager)
 #include <memory>
 
-#include "Zugang.h"           // WLAN, Server-Adresse, API-Key (Vorlage: Zugang.beispiel.h)
+
 
 namespace {
 constexpr uint8_t kPlaetze = Konfig::ANZAHL_PLAETZE;
 bool platzGueltig(uint8_t platz) { return platz >= 1 && platz <= kPlaetze; }
-bool nutztHttps() { return strncmp(Zugang::SERVER_BASIS, "https://", 8) == 0; }
+bool nutztHttps() { return strncmp(SERVER_BASIS, "https://", 8) == 0; }
 }  // namespace
 
 // ----------------------------------------------------------------------------------------
@@ -29,7 +29,7 @@ bool Webclient::starten() {
   WiFi.persistent(false);               // Zugangsdaten nicht in den Flash schreiben
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
-  WiFi.begin(Zugang::WLAN_SSID, Zugang::WLAN_PASSWORT);
+  WiFi.begin(WLAN_SSID, WLAN_PASSWORT);
   _wlanVersuch_ms = millis();
 
   // Erste Meldung kurz nach dem Start, danach alle WEB_SENDE_INTERVALL_MS
@@ -204,7 +204,7 @@ void Webclient::wlanPruefen(uint32_t jetzt) {
   _wlanVersuch_ms = jetzt;
   Serial.println("Webclient: WLAN fehlt, neuer Versuch");
   WiFi.disconnect();
-  WiFi.begin(Zugang::WLAN_SSID, Zugang::WLAN_PASSWORT);
+  WiFi.begin(WLAN_SSID, WLAN_PASSWORT);
 }
 
 // Alle 5 Minuten: der letzte bekannte Stand jedes Stellplatzes
@@ -367,8 +367,8 @@ Webclient::Antwort Webclient::anfrage(const char *methode, const char *pfad, con
   std::unique_ptr<WiFiClient> client;
   if (nutztHttps()) {
     WiFiClientSecure *sicher = new WiFiClientSecure();
-    if (Zugang::SERVER_ROOT_CA) {
-      sicher->setCACert(Zugang::SERVER_ROOT_CA);
+    if (SERVER_ROOT_CA) {
+      sicher->setCACert(SERVER_ROOT_CA);
     } else {
       if (!_warnungUngeprueftAusgegeben) {
         Serial.println("Webclient: WARNUNG, Server-Zertifikat wird nicht geprueft (SERVER_ROOT_CA fehlt)");
@@ -381,7 +381,7 @@ Webclient::Antwort Webclient::anfrage(const char *methode, const char *pfad, con
     client.reset(new WiFiClient());
   }
 
-  const String url = String(Zugang::SERVER_BASIS) + pfad;
+  const String url = String(SERVER_BASIS) + pfad;
   HTTPClient http;
   http.setReuse(false);
   http.setConnectTimeout(Konfig::HTTP_VERBINDUNG_TIMEOUT_MS);
@@ -393,7 +393,7 @@ Webclient::Antwort Webclient::anfrage(const char *methode, const char *pfad, con
   if (!http.begin(*client, url)) return a;
 
   http.addHeader("Accept", "application/json");
-  if (mitKey) http.addHeader("X-API-Key", Zugang::API_KEY);   // Header, nie in der URL
+  if (mitKey) http.addHeader("X-API-Key", API_KEY);   // Header, nie in der URL
 
   int code;
   if (body) {
