@@ -21,6 +21,7 @@ static const char *ereignisText(Ereignis e) {
 void ereignis(Ereignis e, const Meldung &m) {
   Serial.printf("Ereignis: %s, Platz %u, Steckdauer %lu s\n",
                 ereignisText(e), m.platz, (unsigned long)m.steckdauer_s);
+  menue.ereignis(e, m.platz);                   // FE 2: Anzeige + Anmeldung (Queue)
   web.ereignisMelden(e, m);                     // FE 3: kurz, blockiert die Messtask nie
 }
 
@@ -35,6 +36,7 @@ void setup() {
 
   menue.starten();
   menue.beiAbmelden(abmelden);
+  menue.webclientSetzen(web);    // Benutzer-Anmeldung nach dem Anstecken
 
   menue.startFortschritt(30, "Sensoren");
   belegung.beiEreignis(ereignis);

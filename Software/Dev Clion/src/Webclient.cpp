@@ -10,10 +10,17 @@
 
 
 namespace {
-constexpr uint8_t kPlaetze = Konfig::ANZAHL_PLAETZE;
-bool platzGueltig(uint8_t platz) { return platz >= 1 && platz <= kPlaetze; }
-bool nutztHttps() { return strncmp(SERVER_BASIS, "https://", 8) == 0; }
-}  // namespace
+  constexpr uint8_t kPlaetze = Konfig::ANZAHL_PLAETZE;
+  bool platzGueltig(uint8_t platz) { return platz >= 1 && platz <= kPlaetze; }
+  bool nutztHttps() { return strncmp(SERVER_BASIS, "https://", 8) == 0; }
+
+  // Nur ein echtes PEM-Zertifikat zaehlt; leer oder "nullptr" = keins
+  bool caVorhanden() {
+    const char *ca = SERVER_ROOT_CA;
+    while (*ca == ' ') ++ca;
+    return strncmp(ca, "-----BEGIN", 10) == 0;
+  }
+}  // namespace // namespace
 
 // ----------------------------------------------------------------------------------------
 //  Aufbau
@@ -367,7 +374,7 @@ Webclient::Antwort Webclient::anfrage(const char *methode, const char *pfad, con
   std::unique_ptr<WiFiClient> client;
   if (nutztHttps()) {
     WiFiClientSecure *sicher = new WiFiClientSecure();
-    if (SERVER_ROOT_CA) {
+    if (caVorhanden()) {
       sicher->setCACert(SERVER_ROOT_CA);
     } else {
       if (!_warnungUngeprueftAusgegeben) {

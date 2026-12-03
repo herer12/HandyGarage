@@ -27,8 +27,9 @@ bool Belegungserkennung::starten() {
 
   const uint32_t jetzt = millis();
   for (uint8_t i = 0; i < Konfig::ANZAHL_PLAETZE; ++i) {
-    _plaetze[i] = new Stellplatz(i + 1, Konfig::INA_ADRESSE[i]);
+    _plaetze[i] = new Stellplatz(i + 1, Konfig::INA_ADRESSE[i], Konfig::PIN_PLATZ_EIN[i]);
     _plaetze[i]->starten(Wire);       // kein Abbruch: Platz startet bei Rueckkehr des Sensors automatisch
+                                      // Lastschalter bleibt aus, das Lastmanagement schaltet einzeln ein
     statusAktualisieren(i, jetzt);    // damit die Getter sofort einen gueltigen Zustand liefern
   }
 
@@ -76,6 +77,19 @@ Meldung Belegungserkennung::letzteMeldung(uint8_t platz) const {
   return _status[platz - 1].meldung;
 }
 
+bool Belegungserkennung::eingeschaltet(uint8_t platz) const {
+  if (!_mutex || !indexGueltig(platz)) return false;
+  Sperre s(_mutex);
+  return _status[platz - 1].eingeschaltet;
+}
+
+
+float Belegungserkennung::gesamtLeistung_W() const {
+  if (!_mutex) return 0.0f;
+  Sperre s(_mutex);
+  return _gesamt_W;
+}
+
 // ---------------------------------------------------------------------------------
 //  Messtask
 // ---------------------------------------------------------------------------------
@@ -92,14 +106,15 @@ void Belegungserkennung::taskSchleife() {
     const uint32_t jetzt = millis();
     ++zyklus;
 
-    // 1) Messung alle 0,5 s (nur Sensor-Ereignisse, keine Messwerte)
+    // 1) Messung alle 0,5 s: angesteckt / abgezogen / Sensor aus / Sensor wieder da
     for (uint8_t i = 0; i < Konfig::ANZAHL_PLAETZE; ++i) {
       const Ereignis e = _plaetze[i]->messen(jetzt);
       statusAktualisieren(i, jetzt);
       if (e != Ereignis::KEINES) ereignisMelden(i, e, jetzt);
     }
 
-    // 2) Durchschnitt alle 5 s -> entscheidet ueber frei/belegt
+
+    // 2) Durchschnitt alle 5 s (Energie, Meldungen)
     if (zyklus % Konfig::MITTEL_ZYKLEN == 0) {
       for (uint8_t i = 0; i < Konfig::ANZAHL_PLAETZE; ++i) {
         Ereignis e = Ereignis::KEINES;
@@ -130,11 +145,24 @@ void Belegungserkennung::statusAktualisieren(uint8_t index, uint32_t jetzt) {
   st.letzte       = p.letzteMessung();
   st.mittelwert   = p.letzterMittelwert();
   st.steckdauer_s = p.steckdauer_s(jetzt);
+  st.eingeschaltet = p.eingeschaltet();
 }
 
 // Callback ausserhalb des Mutex aufrufen, damit er die Getter benutzen darf
 void Belegungserkennung::ereignisMelden(uint8_t index, Ereignis e, uint32_t jetzt) {
-  const Meldung m = _plaetze[index]->meldungErstellen(jetzt);
+  Meldung m = _plaetze[index]->meldungErstellen(jetzt);
+
+  // Ereignisse kommen jetzt sofort aus der Einzelmessung. Der 5-s-Durchschnitt waere hier noch
+  // der Stand von VOR dem Ereignis (z. B. 0 mA beim Anstecken) -> aktuelle Messung mitschicken.
+  const Messwert &akt = _plaetze[index]->letzteMessung();
+  if (akt.gueltig) {
+    m.werte.gueltig    = true;
+    m.werte.anzahl     = 1;
+    m.werte.spannung_V = akt.spannung_V;
+    m.werte.strom_mA   = akt.strom_mA;
+    m.werte.leistung_W = akt.leistung_W;
+    m.werte.zeit_ms    = jetzt;
+  }
   EreignisCallback cb;
   {
     Sperre s(_mutex);

@@ -14,15 +14,23 @@ constexpr uint16_t I2C_TIMEOUT_MS = 20;
 constexpr uint8_t ANZAHL_PLAETZE = 4;
 // I2C-Adresse des INA219 pro Platz
 constexpr uint8_t INA_ADRESSE[ANZAHL_PLAETZE] = {0x40, 0x41, 0x44, 0x45};
+// GPIO des Lastschalters (P-MOSFET) pro Platz, HIGH = ein.
+// -1 = kein Lastschalter verbaut -> Platz ist immer eingeschaltet (Belegungserkennung laeuft).
+constexpr int PIN_PLATZ_EIN[ANZAHL_PLAETZE] = {-1, -1, -1, -1};
+// Nach dem Einschalten handeln PD-Modul und Handy neu aus -> so lange kein "abgezogen"
+constexpr uint32_t EINSCHALT_SPERRE_MS = 3000;
 
 // --- Belegungserkennung (Hysterese: BELEGT_AB > FREI_UNTER) ---------------------------
 constexpr float BELEGT_AB_mA   = 50.0f;       // Durchschnitt ab hier -> "belegt"
 constexpr float FREI_UNTER_mA  = 20.0f;       // Durchschnitt darunter -> wieder "frei"
 constexpr uint8_t AUSFALL_NACH_MESSUNGEN = 3; // so oft hintereinander keine Antwort -> Fehler
+// Ereignis sofort aus den Einzelmessungen (alle 0,5 s), entprellt:
+constexpr uint8_t ANGESTECKT_NACH_MESSUNGEN = 2;  // 2 x ueber BELEGT_AB  (1 s)  -> angesteckt
+constexpr uint8_t ABGEZOGEN_NACH_MESSUNGEN  = 4;  // 4 x unter FREI_UNTER (2 s)  -> abgezogen
 
 // --- Zeiten --------------------------------------------------------------------------
 constexpr uint32_t MESS_INTERVALL_MS    = 500;     // eine Messung alle 0,5 s
-constexpr uint32_t MITTEL_INTERVALL_MS  = 5000;    // alle 5 s der Durchschnitt
+constexpr uint32_t MITTEL_INTERVALL_MS  = 5000;    // alle 5 s der Durchschnitt (Energie, Meldungen)
 constexpr uint32_t MELDUNG_INTERVALL_MS = 60000;   // alle 60 s eine Meldung
 
 // --- Kalibrierung (gegen ein Multimeter abgleichen) ----------------------------------
@@ -30,6 +38,7 @@ constexpr float BUS_FAKTOR      = 1.0f;
 constexpr float BUS_OFFSET_V    = 0.0f;
 constexpr float STROM_FAKTOR    = 1.0f;
 constexpr float STROM_OFFSET_mA = 0.0f;
+
 
 // Wie viele Messungen bis zum naechsten Durchschnitt zwischengespeichert werden
 constexpr uint8_t MAX_MESSUNGEN = (MITTEL_INTERVALL_MS / MESS_INTERVALL_MS) + 2;
@@ -66,8 +75,14 @@ constexpr uint32_t TASTER_ENTPRELL_MS = 30;
 constexpr const char* PLATZ_NAME = "Platz";
 constexpr uint32_t ANZEIGE_INTERVALL_MS = 250;  // Auffrischen der Menues
 constexpr uint32_t START_ANIMATION_MS   = 80;   // Auffrischen des Startbildschirms
-constexpr uint32_t START_MINDESTZEIT_MS = 1000; // Startbildschirm mindestens so lange (0 = genau so lange wie der Start)
+constexpr uint32_t START_MINDESTZEIT_MS = 2000; // Startbildschirm mindestens so lange (0 = genau so lange wie der Start)
 constexpr uint32_t HINWEIS_DAUER_MS     = 1500; // "Platz 1 abgemeldet"
+
+// --- Benutzer-Anmeldung nach dem Anstecken (Handy anstecken.md) ----------------------------
+constexpr uint32_t DIALOG_VERZOEGERUNG_MS = 0;   // so lange nach "angesteckt" wird gefragt
+constexpr uint32_t DIALOG_TIMEOUT_MS      = 30000;  // keine Eingabe so lange -> Gast
+constexpr uint32_t ZUORDNUNG_TIMEOUT_MS   = 20000;  // Server antwortet nicht -> Gast
+constexpr uint32_t GLEICHER_BENUTZER_MS   = 5000;   // wieder angesteckt innerhalb -> gleicher Benutzer
 
 // ============================================================================
 //  FE 3: Webclient (WLAN, HTTP, JSON)
@@ -103,10 +118,10 @@ constexpr uint8_t  WEB_TASK_KERN        = 0;
 // --- API-Endpunkte: NOCH FESTZULEGEN (Server.md 5.1) -------------------------------------
 // Nur hier aendern, sonst nirgends. "/health" gibt es schon (ohne Key, nur UP/DOWN).
 constexpr const char* PFAD_GESUNDHEIT    = "/health";
-constexpr const char* PFAD_MESSUNG       = "/api/handygarage/TODO-messung";       // Sensordaten + Zeitmeldung
-constexpr const char* PFAD_BENUTZERLISTE = "/api/handygarage/TODO-benutzer";
-constexpr const char* PFAD_ZUORDNEN      = "/api/handygarage/TODO-zuordnen";      // 200 oder 300
-constexpr const char* PFAD_ABMELDEN      = "/api/handygarage/TODO-abmelden";
+constexpr const char* PFAD_MESSUNG       = "/api/handygarage/measurements";       // Sensordaten + Zeitmeldung
+constexpr const char* PFAD_BENUTZERLISTE = "/api/handygarage/users";
+constexpr const char* PFAD_ZUORDNEN      = "/api/handygarage/assignments";      // 200 oder 300
+constexpr const char* PFAD_ABMELDEN      = "/api/handygarage/logout";
 constexpr const char* METHODE_MESSUNG       = "POST";
 constexpr const char* METHODE_BENUTZERLISTE = "GET";
 constexpr const char* METHODE_ZUORDNEN      = "POST";

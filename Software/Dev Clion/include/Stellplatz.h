@@ -30,16 +30,24 @@ struct Meldung {
 
 class Stellplatz {
  public:
-  Stellplatz(uint8_t nummer, uint8_t inaAdresse);
+  // pinEin: GPIO des Lastschalters (P-MOSFET), HIGH = Platz ein
+  Stellplatz(uint8_t nummer, uint8_t inaAdresse, int pinEin);
 
+  // Startet den Sensor. Der Platz bleibt AUS, bis schalten(true, ...) aufgerufen wird.
   bool starten(TwoWire &wire = Wire);
 
-  // Alle 0,5 s aufrufen. 'jetzt' = millis(). Sammelt die Messung fuer den Durchschnitt.
-  // Gibt nur Sensor-Ereignisse zurueck (SENSOR_AUS / SENSOR_WIEDER).
+  // Lastschalter setzen. Solange der Platz aus ist, bleibt die Belegung eingefroren
+  // (ein Handy steckt ja noch). Nach dem Einschalten gilt EINSCHALT_SPERRE_MS.
+  void schalten(bool ein, uint32_t jetzt);
+  bool eingeschaltet() const { return _eingeschaltet; }
+
+  // Alle 0,5 s aufrufen. 'jetzt' = millis(). Sammelt die Messung fuer den Durchschnitt und
+  // ENTSCHEIDET sofort ueber frei/belegt (entprellt, siehe Konfig ANGESTECKT/ABGEZOGEN_NACH_MESSUNGEN).
+  // Rueckgabe: ANGESTECKT / ABGEZOGEN / SENSOR_AUS / SENSOR_WIEDER / KEINES.
   Ereignis messen(uint32_t jetzt);
 
-  // Alle 5 s aufrufen: bildet den Durchschnitt, ENTSCHEIDET damit ueber frei/belegt
-  // und beginnt eine neue Runde. 'ereignis' = ANGESTECKT / ABGEZOGEN / KEINES.
+  // Alle 5 s aufrufen: bildet den Durchschnitt (Energie, Meldungen) und beginnt eine neue Runde.
+  // 'ereignis' ist immer KEINES (die Belegung entscheidet messen()), bleibt fuer die Schnittstelle.
   Mittelwert mittelwertBilden(uint32_t jetzt, Ereignis &ereignis);
 
   // Alle 60 s aufrufen: Meldung aus dem letzten Mittelwert.
@@ -57,6 +65,9 @@ class Stellplatz {
  private:
   uint8_t      _nummer;
   Strommessung _sensor;
+  int          _pinEin;
+  bool         _eingeschaltet = false;
+  uint32_t     _einAb_ms      = 0;           // Zeitpunkt des letzten Einschaltens
   Zustand      _zustand = Zustand::FEHLER;   // bis zur ersten gueltigen Messung
 
   Messwert   _letzte;
@@ -67,6 +78,10 @@ class Stellplatz {
   uint8_t  _anzahl = 0;
 
   uint8_t  _fehlZaehler = 0;       // Messungen ohne Antwort in Folge
+  uint8_t  _ueberZaehler = 0;      // Messungen ueber BELEGT_AB in Folge (solange frei)
+  uint8_t  _unterZaehler = 0;      // Messungen unter FREI_UNTER in Folge (solange belegt)
+  uint32_t _ueberAb_ms = 0;        // erste Messung der Folge = Zeitpunkt des Ereignisses
+  uint32_t _unterAb_ms = 0;
   uint32_t _fensterStart_ms = 0;   // Zeit der ersten Messung der laufenden 5-s-Runde
 
   // Steckdauer

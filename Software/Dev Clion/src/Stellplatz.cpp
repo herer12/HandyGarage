@@ -1,10 +1,19 @@
 #include "Stellplatz.h"
 #include "Konfig.h"
 
-Stellplatz::Stellplatz(uint8_t nummer, uint8_t inaAdresse)
-    : _nummer(nummer), _sensor(inaAdresse) {}
+Stellplatz::Stellplatz(uint8_t nummer, uint8_t inaAdresse, int pinEin)
+    : _nummer(nummer), _sensor(inaAdresse), _pinEin(pinEin) {}
 
 bool Stellplatz::starten(TwoWire &wire) {
+  if (_pinEin >= 0) {
+    digitalWrite(_pinEin, LOW);                   // erst Pegel setzen, dann Ausgang -> kein kurzes Einschalten
+    pinMode(_pinEin, OUTPUT);
+    _eingeschaltet = false;                       // Lastmanagement schaltet einzeln ein
+  } else {
+    _eingeschaltet = true;                        // kein Lastschalter -> Platz ist immer ein
+  }
+  _einAb_ms = millis();
+
   const bool ok = _sensor.starten(wire);
   _zustand = ok ? Zustand::FREI : Zustand::FEHLER;
   return ok;
@@ -23,12 +32,13 @@ Ereignis Stellplatz::messen(uint32_t jetzt) {
         _hatLetzteDauer = true;
       }
       _zustand = Zustand::FEHLER;
+      _ueberZaehler = _unterZaehler = 0;
       e = Ereignis::SENSOR_AUS;
     }
     return e;
   }
 
-  // --- gueltige Messung: nur sammeln, entschieden wird im Mittelwert --------------
+  // --- gueltige Messung: fuer den Durchschnitt sammeln -----------------------------
   _fehlZaehler = 0;
   _letzte = m;
   if (_anzahl == 0) _fensterStart_ms = jetzt;
@@ -36,9 +46,58 @@ Ereignis Stellplatz::messen(uint32_t jetzt) {
 
   if (_zustand == Zustand::FEHLER) {              // Sensor ist wieder da
     _zustand = Zustand::FREI;
-    e = Ereignis::SENSOR_WIEDER;
+    _ueberZaehler = _unterZaehler = 0;
+    return Ereignis::SENSOR_WIEDER;
+  }
+
+  // --- Platz abgeschaltet (Lastmanagement): kein Strom, aber das Handy steckt noch ---------
+  if (!_eingeschaltet) {
+    _ueberZaehler = _unterZaehler = 0;
+    return e;
+  }
+  // Direkt nach dem Einschalten handeln PD-Modul und Handy neu aus -> kurz kein Strom
+  const bool einschaltSperre = (jetzt - _einAb_ms) < Konfig::EINSCHALT_SPERRE_MS;
+
+  // --- Belegung sofort entscheiden (Hysterese + Entprellung) ------------------------
+  // Ein einzelner Ausreisser loest nichts aus. Die Zeit des Ereignisses ist die erste
+  // Messung der Folge, also auf 0,5 s genau.
+  if (_zustand == Zustand::FREI) {
+    if (m.strom_mA >= Konfig::BELEGT_AB_mA) {
+      if (_ueberZaehler == 0) _ueberAb_ms = jetzt;
+      if (++_ueberZaehler >= Konfig::ANGESTECKT_NACH_MESSUNGEN) {
+        _zustand = Zustand::BELEGT;
+        _angestecktAb_ms = _ueberAb_ms;
+        _ueberZaehler = _unterZaehler = 0;
+        e = Ereignis::ANGESTECKT;
+      }
+    } else {
+      _ueberZaehler = 0;
+    }
+  } else if (_zustand == Zustand::BELEGT) {
+    if (m.strom_mA < Konfig::FREI_UNTER_mA && !einschaltSperre) {
+      if (_unterZaehler == 0) _unterAb_ms = jetzt;
+      if (++_unterZaehler >= Konfig::ABGEZOGEN_NACH_MESSUNGEN) {
+        _zustand = Zustand::FREI;
+        _letzteDauer_ms = _unterAb_ms - _angestecktAb_ms;
+        _hatLetzteDauer = true;
+        _ueberZaehler = _unterZaehler = 0;
+        e = Ereignis::ABGEZOGEN;
+      }
+    } else {
+      _unterZaehler = 0;
+    }
   }
   return e;
+}
+
+void Stellplatz::schalten(bool ein, uint32_t jetzt) {
+  if (_pinEin < 0) return;                        // kein Lastschalter -> bleibt immer ein
+  digitalWrite(_pinEin, ein ? HIGH : LOW);
+  if (ein && !_eingeschaltet) {
+    _einAb_ms = jetzt;
+    _ueberZaehler = _unterZaehler = 0;
+  }
+  _eingeschaltet = ein;
 }
 
 Mittelwert Stellplatz::mittelwertBilden(uint32_t jetzt, Ereignis &ereignis) {
@@ -57,19 +116,7 @@ Mittelwert Stellplatz::mittelwertBilden(uint32_t jetzt, Ereignis &ereignis) {
     w.spannung_V = summeU / _anzahl;
     w.strom_mA   = summeI / _anzahl;
     w.leistung_W = summeP / _anzahl;
-
-    // Belegung aus dem Durchschnitt (Hysterese: zwischen den Schwellen bleibt es wie es ist).
-    // Die Zeit wird auf den Beginn der 5-s-Runde gelegt, also auf ca. 5 s genau.
-    if (_zustand == Zustand::FREI && w.strom_mA >= Konfig::BELEGT_AB_mA) {
-      _zustand = Zustand::BELEGT;
-      _angestecktAb_ms = _fensterStart_ms;
-      ereignis = Ereignis::ANGESTECKT;
-    } else if (_zustand == Zustand::BELEGT && w.strom_mA < Konfig::FREI_UNTER_mA) {
-      _zustand = Zustand::FREI;
-      _letzteDauer_ms = _fensterStart_ms - _angestecktAb_ms;
-      _hatLetzteDauer = true;
-      ereignis = Ereignis::ABGEZOGEN;
-    }
+    // frei/belegt entscheidet messen() sofort, der Durchschnitt dient nur Energie und Meldungen
   }
   _anzahl = 0;                                    // Einzelmessungen verwerfen
   _mittelwert = w;

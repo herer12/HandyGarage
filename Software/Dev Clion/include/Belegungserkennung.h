@@ -12,8 +12,8 @@
 //
 //  Kapselt die komplette Logik, die frueher in loop() stand, und laeuft in einer
 //  eigenen FreeRTOS-Task:
-//    alle 0,5 s  eine Messung pro Stellplatz
-//    alle 5 s    Durchschnitt -> entscheidet ueber frei/belegt
+//    alle 0,5 s  eine Messung pro Stellplatz -> entscheidet sofort ueber frei/belegt (Ereignis)
+//    alle 5 s    Durchschnitt (Energie, Meldungen)
 //    alle 60 s   Meldung (letzter Durchschnitt + Zustand + Steckdauer)
 //
 //  Schnittstellen nach aussen (alles andere ist privat):
@@ -44,6 +44,10 @@ class Belegungserkennung {
   uint32_t   steckdauer_s(uint8_t platz) const;         // laufende Dauer, bei "frei" die letzte
   Meldung    letzteMeldung(uint8_t platz) const;        // letzte 60-s-Meldung (zeit_ms == 0: noch keine)
 
+  // Lastmanagement (siehe Lastmanagement.h)
+  bool       eingeschaltet(uint8_t platz) const;        // Lastschalter des Platzes ein?
+  float      gesamtLeistung_W() const;                  // Summe aller eingeschalteten Plaetze
+
  private:
   struct Status {                    // von der Task geschrieben, von den Gettern gelesen
     Zustand    zustand = Zustand::FEHLER;
@@ -51,6 +55,7 @@ class Belegungserkennung {
     Mittelwert mittelwert;
     uint32_t   steckdauer_s = 0;
     Meldung    meldung;
+    bool       eingeschaltet = false;
   };
 
   Messwert   letzteMessung(uint8_t platz) const;        // letzte Einzelmessung (max. 0,5 s alt)
@@ -63,6 +68,8 @@ class Belegungserkennung {
 
   Stellplatz       *_plaetze[Konfig::ANZAHL_PLAETZE] = {};   // nur die Messtask greift darauf zu
   Status            _status[Konfig::ANZAHL_PLAETZE];         // geschuetzt durch _mutex
+  float             _gesamt_W = 0.0f;                        // geschuetzt durch _mutex
+
   EreignisCallback  _callback;                               // geschuetzt durch _mutex
   mutable SemaphoreHandle_t _mutex = nullptr;
   TaskHandle_t      _task = nullptr;

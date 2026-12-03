@@ -1,0 +1,5 @@
+ESP32-S3 DevKitC-1 N16R8
+Hailege INA219
+KY-040, Nicht auf der Platine nur verbunden mit kabel/stecker
+SSD1306 0,96", Nicht auf der Platine nur verbunden mit kabel/stecker
+R-78K3.3-0.5 (DC/DC-Wandler) 
