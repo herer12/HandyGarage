@@ -36,7 +36,9 @@ bool Webclient::starten() {
   WiFi.persistent(false);               // Zugangsdaten nicht in den Flash schreiben
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
+  WiFi.setSleep(WIFI_PS_MIN_MODEM);                  // Modem schlaeft zwischen den Beacons
   WiFi.begin(WLAN_SSID, WLAN_PASSWORT);
+  WiFi.setTxPower(static_cast<wifi_power_t>(Konfig::WLAN_TX_LEISTUNG));  // niedrigere Sendespitzen
   _wlanVersuch_ms = millis();
 
   // Erste Meldung kurz nach dem Start, danach alle WEB_SENDE_INTERVALL_MS

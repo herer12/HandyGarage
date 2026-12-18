@@ -22,7 +22,7 @@ constexpr uint32_t EINSCHALT_SPERRE_MS = 3000;
 
 // --- Belegungserkennung (Hysterese: BELEGT_AB > FREI_UNTER) ---------------------------
 constexpr float BELEGT_AB_mA   = 50.0f;       // Durchschnitt ab hier -> "belegt"
-constexpr float FREI_UNTER_mA  = 20.0f;       // Durchschnitt darunter -> wieder "frei"
+constexpr float FREI_UNTER_mA  = 10.0f;       // Durchschnitt darunter -> wieder "frei"
 constexpr uint8_t AUSFALL_NACH_MESSUNGEN = 3; // so oft hintereinander keine Antwort -> Fehler
 // Ereignis sofort aus den Einzelmessungen (alle 0,5 s), entprellt:
 constexpr uint8_t ANGESTECKT_NACH_MESSUNGEN = 2;  // 2 x ueber BELEGT_AB  (1 s)  -> angesteckt
@@ -70,6 +70,12 @@ constexpr int     PIN_RE_TASTER  = 6;           // SW (schaltet nach GND)
 constexpr uint8_t RE_SCHRITTE_PRO_RASTUNG = 4;  // KY-040: 4, manche Geber: 2 oder 1
 constexpr bool    RE_INVERTIEREN = false;
 constexpr uint32_t TASTER_ENTPRELL_MS = 30;
+
+// --- Stromsparen -----------------------------------------------------------------------
+constexpr uint32_t CPU_TAKT_MHZ        = 80;     // statt 240 MHz (WLAN laeuft ab 80 MHz)
+constexpr int8_t   WLAN_TX_LEISTUNG    = 34;     // in 0,25 dBm: 34 = 8,5 dBm (Standard 78 = 19,5 dBm)
+constexpr uint8_t  OLED_KONTRAST       = 60;     // 0..255, weniger Kontrast = weniger Strom
+constexpr uint32_t OLED_AUS_NACH_MS    = 60000;  // Display nach 60 s ohne Bedienung/Ereignis aus (0 = nie)
 
 // --- Anzeige ------------------------------------------------------------------------------
 constexpr const char* PLATZ_NAME = "Platz";

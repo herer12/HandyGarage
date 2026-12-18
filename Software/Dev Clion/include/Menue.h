@@ -163,6 +163,8 @@ class Menue {
 
   bool     _neuZeichnen = true;
   uint32_t _letzteZeichnung_ms = 0;
+  uint32_t _letzteAktivitaet_ms = 0;   // Stromsparen: Display nach Ruhezeit aus
+  bool     _displayAus = false;
 
   PlatzInfo _info[Konfig::ANZAHL_PLAETZE];
 };

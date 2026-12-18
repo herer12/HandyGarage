@@ -1,0 +1,1 @@
+Das Wlan so machen das man über eine Webseite beim einscannen eines qrcode bekommt. Und dort die Wlan anmeldedaten eingeben

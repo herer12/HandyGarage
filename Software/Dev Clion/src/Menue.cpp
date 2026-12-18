@@ -69,9 +69,10 @@ bool Menue::starten() {
   _u8g2.initDisplay();
   _u8g2.clearDisplay();
   _u8g2.setPowerSave(0);                               // Display einschalten
-  _u8g2.setContrast(255);
+  _u8g2.setContrast(Konfig::OLED_KONTRAST);
 
   _startZeit_ms = millis();
+  _letzteAktivitaet_ms = _startZeit_ms;
   _ansicht = Ansicht::START;
   zeichnen();
   return true;
@@ -117,8 +118,8 @@ void Menue::aktualisieren() {
   ereignisseVerarbeiten(jetzt);               // auch im Hintergrund, egal welches Menue offen ist
   energieNachfuehren();
 
-  const int8_t drehung = _re.drehung();
-  const bool   klick   = _re.gedrueckt();
+  int8_t     drehung = _re.drehung();
+  bool       klick   = _re.gedrueckt();
   if (!_displayDa) return;
 
   if (_ansicht == Ansicht::START) {

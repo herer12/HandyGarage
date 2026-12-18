@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <esp_system.h>
 #include "Konfig.h"
 #include "Belegungserkennung.h"
 #include "Menue.h"
@@ -31,8 +32,24 @@ void abmelden(uint8_t platz) {
   web.abmelden(platz);
 }
 
+static const char *resetGrund() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   return "Power-On";
+    case ESP_RST_SW:        return "Software-Reset";
+    case ESP_RST_PANIC:     return "Absturz (Panic)";
+    case ESP_RST_INT_WDT:   return "Interrupt-Watchdog";
+    case ESP_RST_TASK_WDT:  return "Task-Watchdog";
+    case ESP_RST_WDT:       return "Watchdog";
+    case ESP_RST_BROWNOUT:  return "BROWNOUT (Spannungseinbruch)";
+    case ESP_RST_DEEPSLEEP: return "Deep-Sleep";
+    default:                return "anderer";
+  }
+}
+
 void setup() {
+  setCpuFrequencyMhz(Konfig::CPU_TAKT_MHZ);   // weniger Strom, vor Serial/WLAN setzen
   Serial.begin(115200);
+  Serial.printf("Reset-Grund: %s\n", resetGrund());
 
   menue.starten();
   menue.beiAbmelden(abmelden);
